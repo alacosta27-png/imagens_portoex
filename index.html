@@ -2,162 +2,274 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PORTOEX — Painel</title>
+<title>PORTOEX — Painel de Imagens</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: Arial, sans-serif; }
 
-  html, body {
-    width: 100%; height: 100%;
-    overflow: hidden;
-    background: #000;
+  /* ── TELA DE CONFIGURAÇÃO ── */
+  #setup {
+    position: fixed; inset: 0; z-index: 20;
+    background: linear-gradient(135deg, #1e3c72, #2a5298);
+    display: flex; align-items: center; justify-content: center; padding: 24px;
   }
+  .card {
+    background: #fff; color: #222; border-radius: 16px;
+    padding: 32px; width: 100%; max-width: 620px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.4);
+  }
+  .card h1 { font-size: 20px; margin-bottom: 4px; }
+  .card p  { color: #666; font-size: 14px; margin-bottom: 24px; }
+
+  .upload-area {
+    border: 2px dashed #c0c0c0; border-radius: 12px;
+    padding: 20px; text-align: center; cursor: pointer;
+    margin-bottom: 12px; transition: border-color .2s, background .2s;
+  }
+  .upload-area:hover { border-color: #2a5298; background: #f0f4ff; }
+  .upload-area input { display: none; }
+  .upload-area .icon { font-size: 32px; margin-bottom: 6px; }
+  .upload-area .label { font-size: 14px; color: #555; }
+  .upload-area .fname { font-size: 13px; font-weight: 600; color: #2a5298; margin-top: 4px; }
+  .upload-area.ok { border-color: #16a34a; background: #f0fdf4; }
+  .upload-area.ok .label { color: #16a34a; }
+
+  .field { display: flex; align-items: center; gap: 12px; margin: 18px 0 0; }
+  .field label { font-size: 14px; white-space: nowrap; }
+  .field input[type="number"] { width: 80px; padding: 8px; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; }
+  .field span { font-size: 13px; color: #888; }
+
+  .btn-start {
+    margin-top: 24px; width: 100%; padding: 14px;
+    background: #2a5298; color: #fff; border: 0; border-radius: 10px;
+    font-size: 16px; font-weight: 700; cursor: pointer;
+  }
+  .btn-start:disabled { background: #9ba8c0; cursor: not-allowed; }
+  .hint { font-size: 12px; color: #aaa; margin-top: 12px; text-align: center; }
+
+  /* ── SLIDESHOW ── */
+  #viewer { position: fixed; inset: 0; display: none; background: #000; }
 
   .slide {
-    position: fixed;
-    inset: 0;
-    opacity: 0;
-    transition: opacity 1.2s ease-in-out;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity 1.2s ease-in-out; z-index: 1;
   }
-
   .slide.active  { opacity: 1; z-index: 2; }
-  .slide.leaving { opacity: 0; z-index: 1; }
 
   .slide img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;   /* "contain" mostra a imagem inteira sem cortar */
-    object-position: center;
+    width: 100%; height: 100%;
+    object-fit: contain; object-position: center;
     display: block;
   }
 
   /* Barra de progresso */
-  #progress-bar {
-    position: fixed;
-    bottom: 0; left: 0;
-    height: 4px;
-    width: 0%;
-    background: #f97316;
-    z-index: 10;
-    transition: width linear;
+  #bar {
+    position: fixed; bottom: 0; left: 0;
+    height: 5px; width: 0%;
+    background: #f97316; z-index: 30;
   }
 
-  /* Indicadores de ponto */
+  /* Dots */
   #dots {
-    position: fixed;
-    bottom: 16px;
-    left: 50%;
+    position: fixed; bottom: 16px; left: 50%;
     transform: translateX(-50%);
-    display: flex;
-    gap: 10px;
-    z-index: 10;
+    display: flex; gap: 10px; z-index: 30;
   }
   .dot {
-    width: 10px; height: 10px;
-    border-radius: 50%;
-    background: rgba(255,255,255,.35);
-    cursor: pointer;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: rgba(255,255,255,.35); cursor: pointer;
     transition: background .3s, transform .3s;
   }
-  .dot.active {
-    background: #f97316;
-    transform: scale(1.3);
+  .dot.active { background: #f97316; transform: scale(1.3); }
+
+  /* Botão voltar */
+  #btnBack {
+    position: fixed; top: 12px; right: 14px; z-index: 30;
+    background: rgba(0,0,0,.55); color: #fff;
+    border: 1px solid rgba(255,255,255,.25);
+    padding: 6px 14px; border-radius: 8px;
+    font-size: 13px; cursor: pointer;
+    opacity: 0; transition: opacity .3s;
   }
+  body:hover #btnBack { opacity: 1; }
 </style>
 </head>
 <body>
 
-<!-- ═══════════════════════════════════════════
-     SLIDES — adicione ou remova <div class="slide"> conforme necessário
-     Coloque as imagens na mesma pasta deste arquivo HTML
-     ═══════════════════════════════════════════ -->
+<!-- CONFIGURAÇÃO -->
+<div id="setup">
+  <div class="card">
+    <h1>🖼️ Painel de Imagens PORTOEX</h1>
+    <p>Selecione as imagens que deseja exibir em rotação automática.</p>
 
-<div class="slide active" id="slide-0">
-  <img src="slide1.jpg" alt="Portoex Matriz e Filial">
+    <div class="upload-area" id="area1" onclick="document.getElementById('file1').click()">
+      <input type="file" id="file1" accept="image/*">
+      <div class="icon">📷</div>
+      <div class="label">Clique para selecionar a Imagem 1</div>
+      <div class="fname" id="name1"></div>
+    </div>
+
+    <div class="upload-area" id="area2" onclick="document.getElementById('file2').click()">
+      <input type="file" id="file2" accept="image/*">
+      <div class="icon">📷</div>
+      <div class="label">Clique para selecionar a Imagem 2</div>
+      <div class="fname" id="name2"></div>
+    </div>
+
+    <div id="extraSlots"></div>
+
+    <div style="display:flex; gap:10px; margin-top:16px; align-items:center;">
+      <button onclick="addSlot()" style="padding:8px 16px; border:1px solid #ccc; border-radius:8px; background:#f5f5f5; cursor:pointer; font-size:13px;">+ Adicionar imagem</button>
+      <span style="font-size:12px; color:#aaa;">opcional (máx. 8)</span>
+    </div>
+
+    <div class="field">
+      <label>Tempo por imagem:</label>
+      <input type="number" id="duracao" value="30" min="3" max="300">
+      <span>segundos</span>
+    </div>
+
+    <button class="btn-start" id="btnStart" disabled onclick="iniciar()">Selecione pelo menos 1 imagem para iniciar</button>
+    <p class="hint">← → para navegar manualmente · ESC para voltar às configurações</p>
+  </div>
 </div>
 
-<div class="slide" id="slide-1">
-  <img src="slide2.jpg" alt="Logística Portoex">
-</div>
-
-<!-- Barra de progresso e dots -->
-<div id="progress-bar"></div>
+<!-- VIEWER -->
+<div id="viewer"></div>
+<div id="bar"></div>
 <div id="dots"></div>
+<button id="btnBack" onclick="voltar()">⚙ Configurar</button>
 
 <script>
-  var DURATION   = 30;        // segundos por slide
-  var FADE_TIME  = 1200;      // ms da transição CSS (deve bater com transition no .slide)
-  var slides     = document.querySelectorAll('.slide');
-  var bar        = document.getElementById('progress-bar');
-  var dotsEl     = document.getElementById('dots');
-  var current    = 0;
-  var startTime  = null;
-  var rafId      = null;
+  var srcs    = {};   // { index: dataURL }
+  var slotCount = 2;
 
-  // Criar dots
-  slides.forEach(function(_, i) {
-    var d = document.createElement('div');
-    d.className = 'dot' + (i === 0 ? ' active' : '');
-    d.addEventListener('click', function() { goTo(i); });
-    dotsEl.appendChild(d);
-  });
-
-  function getDots() { return dotsEl.querySelectorAll('.dot'); }
-
-  function goTo(idx) {
-    if (idx === current) return;
-    cancelAnimationFrame(rafId);
-
-    // Troca de slides
-    slides[current].classList.remove('active');
-    slides[current].classList.add('leaving');
-    current = (idx + slides.length) % slides.length;
-    slides[current].classList.add('active');
-
-    // Remove 'leaving' após a transição
-    var prev = (idx - 1 + slides.length) % slides.length;
-    var leaving = document.querySelector('.slide.leaving');
-    if (leaving) setTimeout(function() { leaving.classList.remove('leaving'); }, FADE_TIME);
-
-    // Atualiza dots
-    getDots().forEach(function(d, i) {
-      d.classList.toggle('active', i === current);
+  // Leitor de arquivo → dataURL
+  function bindFile(inputId, areaId, nameId, idx) {
+    var input = document.getElementById(inputId);
+    input.addEventListener('change', function() {
+      if (!this.files[0]) return;
+      var reader = new FileReader();
+      var file   = this.files[0];
+      reader.onload = function(e) {
+        srcs[idx] = e.target.result;
+        document.getElementById(areaId).classList.add('ok');
+        document.getElementById(nameId).textContent = '✔ ' + file.name;
+        refreshBtn();
+      };
+      reader.readAsDataURL(file);
     });
-
-    // Reinicia barra
-    bar.style.transition = 'none';
-    bar.style.width = '0%';
-    startTime = null;
-    animateBar();
   }
 
-  function next() { goTo((current + 1) % slides.length); }
+  bindFile('file1', 'area1', 'name1', 0);
+  bindFile('file2', 'area2', 'name2', 1);
 
-  function animateBar(ts) {
-    if (!startTime) startTime = ts || performance.now();
-    var elapsed = (ts || performance.now()) - startTime;
-    var pct     = Math.min(100, (elapsed / (DURATION * 1000)) * 100);
+  function addSlot() {
+    if (slotCount >= 8) return;
+    var i = slotCount++;
+    var container = document.getElementById('extraSlots');
+    var div = document.createElement('div');
+    div.className = 'upload-area';
+    div.id = 'area' + i;
+    div.innerHTML =
+      '<input type="file" id="file' + i + '" accept="image/*">' +
+      '<div class="icon">📷</div>' +
+      '<div class="label">Clique para selecionar a Imagem ' + (i+1) + '</div>' +
+      '<div class="fname" id="name' + i + '"></div>';
+    div.onclick = (function(ii){ return function(){ document.getElementById('file'+ii).click(); }; })(i);
+    container.appendChild(div);
+    bindFile('file' + i, 'area' + i, 'name' + i, i);
+  }
 
-    bar.style.transition = 'none';
-    bar.style.width = pct + '%';
+  function refreshBtn() {
+    var total = Object.keys(srcs).length;
+    var btn   = document.getElementById('btnStart');
+    btn.disabled = total === 0;
+    btn.textContent = total === 0
+      ? 'Selecione pelo menos 1 imagem para iniciar'
+      : 'Iniciar apresentação (' + total + ' imagem' + (total > 1 ? 'ens' : '') + ')';
+  }
 
+  // ── SLIDESHOW ──────────────────────────────────────────
+  var images  = [];
+  var current = 0;
+  var rafId   = null;
+  var startTs = null;
+  var durMs   = 30000;
+
+  function iniciar() {
+    images = Object.values(srcs);
+    if (!images.length) return;
+    durMs   = (parseInt(document.getElementById('duracao').value) || 30) * 1000;
+    current = 0;
+
+    // Monta slides
+    var viewer = document.getElementById('viewer');
+    viewer.innerHTML = '';
+    images.forEach(function(src, i) {
+      var div = document.createElement('div');
+      div.className = 'slide' + (i === 0 ? ' active' : '');
+      div.id = 'sl' + i;
+      var img = document.createElement('img');
+      img.src = src;
+      div.appendChild(img);
+      viewer.appendChild(div);
+    });
+
+    // Monta dots
+    var dotsEl = document.getElementById('dots');
+    dotsEl.innerHTML = '';
+    images.forEach(function(_, i) {
+      var d = document.createElement('div');
+      d.className = 'dot' + (i === 0 ? ' active' : '');
+      d.addEventListener('click', function() { goTo(i); });
+      dotsEl.appendChild(d);
+    });
+
+    document.getElementById('setup').style.display  = 'none';
+    document.getElementById('viewer').style.display = 'block';
+    document.getElementById('dots').style.display   = images.length > 1 ? 'flex' : 'none';
+
+    startTs = null;
+    animate();
+  }
+
+  function goTo(idx) {
+    cancelAnimationFrame(rafId);
+    document.getElementById('sl' + current).classList.remove('active');
+    current = (idx + images.length) % images.length;
+    document.getElementById('sl' + current).classList.add('active');
+    document.querySelectorAll('.dot').forEach(function(d, i) {
+      d.classList.toggle('active', i === current);
+    });
+    document.getElementById('bar').style.width = '0%';
+    startTs = null;
+    animate();
+  }
+
+  function animate(ts) {
+    if (!startTs) startTs = ts || performance.now();
+    var pct = Math.min(100, ((( ts || performance.now() ) - startTs) / durMs) * 100);
+    document.getElementById('bar').style.width = pct + '%';
     if (pct >= 100) {
-      next();
+      goTo(current + 1);
     } else {
-      rafId = requestAnimationFrame(animateBar);
+      rafId = requestAnimationFrame(animate);
     }
   }
 
-  // Inicia
-  animateBar();
+  function voltar() {
+    cancelAnimationFrame(rafId);
+    document.getElementById('viewer').style.display = 'none';
+    document.getElementById('setup').style.display  = 'flex';
+  }
 
-  // Teclas de navegação
   document.addEventListener('keydown', function(e) {
-    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); next(); }
-    if (e.key === 'ArrowLeft')  goTo((current - 1 + slides.length) % slides.length);
+    if (document.getElementById('viewer').style.display === 'none') return;
+    if (e.key === 'Escape')     voltar();
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); goTo(current + 1); }
+    if (e.key === 'ArrowLeft')  goTo(current - 1);
   });
 </script>
 </body>
