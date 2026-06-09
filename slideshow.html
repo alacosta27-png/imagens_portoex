@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PORTOEX — Painel</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: #000;
+  }
+
+  .slide {
+    position: fixed;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 1.2s ease-in-out;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .slide.active  { opacity: 1; z-index: 2; }
+  .slide.leaving { opacity: 0; z-index: 1; }
+
+  .slide img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;   /* "contain" mostra a imagem inteira sem cortar */
+    object-position: center;
+    display: block;
+  }
+
+  /* Barra de progresso */
+  #progress-bar {
+    position: fixed;
+    bottom: 0; left: 0;
+    height: 4px;
+    width: 0%;
+    background: #f97316;
+    z-index: 10;
+    transition: width linear;
+  }
+
+  /* Indicadores de ponto */
+  #dots {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 10px;
+    z-index: 10;
+  }
+  .dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.35);
+    cursor: pointer;
+    transition: background .3s, transform .3s;
+  }
+  .dot.active {
+    background: #f97316;
+    transform: scale(1.3);
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════
+     SLIDES — adicione ou remova <div class="slide"> conforme necessário
+     Coloque as imagens na mesma pasta deste arquivo HTML
+     ═══════════════════════════════════════════ -->
+
+<div class="slide active" id="slide-0">
+  <img src="slide1.jpg" alt="Portoex Matriz e Filial">
+</div>
+
+<div class="slide" id="slide-1">
+  <img src="slide2.jpg" alt="Logística Portoex">
+</div>
+
+<!-- Barra de progresso e dots -->
+<div id="progress-bar"></div>
+<div id="dots"></div>
+
+<script>
+  var DURATION   = 30;        // segundos por slide
+  var FADE_TIME  = 1200;      // ms da transição CSS (deve bater com transition no .slide)
+  var slides     = document.querySelectorAll('.slide');
+  var bar        = document.getElementById('progress-bar');
+  var dotsEl     = document.getElementById('dots');
+  var current    = 0;
+  var startTime  = null;
+  var rafId      = null;
+
+  // Criar dots
+  slides.forEach(function(_, i) {
+    var d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    d.addEventListener('click', function() { goTo(i); });
+    dotsEl.appendChild(d);
+  });
+
+  function getDots() { return dotsEl.querySelectorAll('.dot'); }
+
+  function goTo(idx) {
+    if (idx === current) return;
+    cancelAnimationFrame(rafId);
+
+    // Troca de slides
+    slides[current].classList.remove('active');
+    slides[current].classList.add('leaving');
+    current = (idx + slides.length) % slides.length;
+    slides[current].classList.add('active');
+
+    // Remove 'leaving' após a transição
+    var prev = (idx - 1 + slides.length) % slides.length;
+    var leaving = document.querySelector('.slide.leaving');
+    if (leaving) setTimeout(function() { leaving.classList.remove('leaving'); }, FADE_TIME);
+
+    // Atualiza dots
+    getDots().forEach(function(d, i) {
+      d.classList.toggle('active', i === current);
+    });
+
+    // Reinicia barra
+    bar.style.transition = 'none';
+    bar.style.width = '0%';
+    startTime = null;
+    animateBar();
+  }
+
+  function next() { goTo((current + 1) % slides.length); }
+
+  function animateBar(ts) {
+    if (!startTime) startTime = ts || performance.now();
+    var elapsed = (ts || performance.now()) - startTime;
+    var pct     = Math.min(100, (elapsed / (DURATION * 1000)) * 100);
+
+    bar.style.transition = 'none';
+    bar.style.width = pct + '%';
+
+    if (pct >= 100) {
+      next();
+    } else {
+      rafId = requestAnimationFrame(animateBar);
+    }
+  }
+
+  // Inicia
+  animateBar();
+
+  // Teclas de navegação
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); next(); }
+    if (e.key === 'ArrowLeft')  goTo((current - 1 + slides.length) % slides.length);
+  });
+</script>
+</body>
+</html>
